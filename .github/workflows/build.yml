@@ -5,6 +5,10 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+# needed so the workflow can create a GitHub Release (AppVault reads Releases)
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -80,3 +84,18 @@ jobs:
           name: AirFlow-debug-apk
           path: AirFlow.apk
           if-no-files-found: error
+
+      # NEW: publish a GitHub Release so AppVault can list and install/update the app.
+      # Tag = v1.<run number>; AppVault compares the number at the end with the installed versionCode.
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="v1.${{ github.run_number }}"
+          # a re-run of the same run number would clash with the existing tag
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" AirFlow.apk \
+            --title "AirFlow 1.${{ github.run_number }}" \
+            --notes "Build #${{ github.run_number }}" \
+            --target "${{ github.sha }}"
